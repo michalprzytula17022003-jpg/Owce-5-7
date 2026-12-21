@@ -44,6 +44,11 @@ namespace owce {
         mobs.execute(ja(), p(x, y, z), komenda)
     }
 
+    // pełne współrzędne punktu zagrody, do komend "execute" wysyłanych przez player.execute
+    function xyz(x: number, y: number, z: number): string {
+        return (srodek.getValue(Axis.X) + x) + " " + (srodek.getValue(Axis.Y) + y) + " " + (srodek.getValue(Axis.Z) + z)
+    }
+
     // MakeCode podmienia @a/@p na nazwę gracza, więc "@a[...]" psuje składnię; @e[...] nie jest podmieniane
     function gracz(filtr: string): string {
         if (imie == "") imie = player.name()
@@ -77,7 +82,8 @@ namespace owce {
     function sprawdz(k: number) {
         if (k == KolorOwcy.Czarna) {
             const flaga = p(0, -3, 0)
-            mobs.execute(ja(), flaga, "execute if entity " + gracz("hasitem={item=black_wool}") + " run setblock ~ ~ ~ gold_block")
+            // "execute" tylko przez player.execute: wewnątrz mobs.execute się nie wykonuje
+            player.execute("execute if entity " + gracz("hasitem={item=black_wool}") + " run setblock " + xyz(0, -3, 0) + " gold_block")
             if (blocks.testForBlock(GOLD_BLOCK, flaga)) {
                 blocks.place(AIR, flaga)
                 player.execute("particle minecraft:huge_explosion_emitter ~ ~1 ~")
@@ -127,7 +133,8 @@ namespace owce {
             tam(WZOR_X[k], -1, -20, "setblock ~ ~ ~ " + WELNA[k])
             tam(WZOR_X[k], 2, -20, "setblock ~ ~ ~ " + WELNA[k])
             // pomalowany wzór zostaje przy ponownym "zagroda"
-            tam(WZOR_X[k], 0, -20, "execute unless entity @e[type=sheep,r=1.5] run summon sheep ~ ~ ~ spawn_adult")
+            const owca = (srodek.getValue(Axis.X) + WZOR_X[k] + 0.5) + " " + srodek.getValue(Axis.Y) + " " + (srodek.getValue(Axis.Z) - 20 + 0.5)
+            player.execute("execute positioned " + owca + " unless entity @e[type=sheep,r=1.5] run summon sheep " + owca + " spawn_adult")
             tam(WZOR_X[k], 0, -20, "effect @e[type=sheep,r=2] slowness 99999 255 true")
             player.execute("give @s " + FARBA[k] + " 1")
         }
@@ -269,7 +276,7 @@ namespace owce {
         if (brakZagrody()) return false
         const flaga = p(0, -3, 0)
         blocks.place(AIR, flaga)
-        mobs.execute(ja(), flaga, "execute if entity " + gracz("scores={punkty=" + ile + "..}") + " run setblock ~ ~ ~ gold_block")
+        player.execute("execute if entity " + gracz("scores={punkty=" + ile + "..}") + " run setblock " + xyz(0, -3, 0) + " gold_block")
         const jest = blocks.testForBlock(GOLD_BLOCK, flaga)
         blocks.place(AIR, flaga)
         return jest
