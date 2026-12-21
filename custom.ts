@@ -23,6 +23,7 @@ namespace owce {
     const PROMIEN = 10 // owce biegają po okręgu o tym promieniu
 
     let srodek: Position = null
+    let imie = ""
     let punkty = [0, 0, 0, 0, 0]
     let predkosc = 0
     let biegaja = false
@@ -45,12 +46,19 @@ namespace owce {
 
     // MakeCode podmienia @a/@p na nazwę gracza, więc "@a[...]" psuje składnię; @e[...] nie jest podmieniane
     function gracz(filtr: string): string {
-        return "@e[type=player,name=\"" + player.name() + "\"," + filtr + "]"
+        if (imie == "") imie = player.name()
+        return "@e[type=player,name=\"" + imie + "\"," + filtr + "]"
+    }
+
+    // czeka według zegara gry (20 tików = 1 s), więc nie zależy tylko od pauzy MakeCode
+    function czekaj(sekundy: number) {
+        const koniecT = gameplay.timeQuery(TimeQuery.GameTime) + sekundy * 20
+        while (gameplay.timeQuery(TimeQuery.GameTime) < koniecT) loops.pause(100)
     }
 
     function brakZagrody(): boolean {
         if (srodek) return false
-        player.say("Najpierw zbuduj zagrodę: wpisz w czacie  zagroda")
+        gameplay.title(ja(), "Najpierw: zagroda", "Wpisz w czacie: zagroda")
         return true
     }
 
@@ -73,8 +81,8 @@ namespace owce {
             if (blocks.testForBlock(GOLD_BLOCK, flaga)) {
                 blocks.place(AIR, flaga)
                 player.execute("particle minecraft:huge_explosion_emitter ~ ~1 ~")
-                player.execute("playsound random.explode @a ~ ~ ~")
-                player.execute("clear @a black_wool")
+                player.execute("playsound random.explode @s")
+                player.execute("clear @s black_wool")
                 if (gdyBum) gdyBum()
             }
         } else if (punkty[k] > 0) {
@@ -85,12 +93,12 @@ namespace owce {
     }
 
     loops.forever(function () {
-        if (biegaja) ruch()
-        if (liczy) {
+        if (srodek && biegaja) ruch()
+        if (srodek && liczy) {
             sprawdz(krok % 5)
             krok += 1
         }
-        if (!biegaja && !liczy) loops.pause(200)
+        if (!(srodek && (biegaja || liczy))) loops.pause(200)
     })
 
     /**
@@ -99,9 +107,10 @@ namespace owce {
     //% block="zbuduj zagrodę wokół mnie"
     //% weight=100
     export function zbudujZagrode() {
-        srodek = player.position()
         biegaja = false
         liczy = false
+        srodek = player.position()
+        imie = player.name()
         tam(0, 0, 0, "kill @e[type=sheep,tag=owca]")
         blocks.fill(AIR, p(-23, 0, -23), p(23, 10, 23), FillOperation.Replace)
         blocks.fill(GRASS, p(-23, -1, -23), p(23, -1, 23), FillOperation.Replace)
@@ -112,12 +121,13 @@ namespace owce {
         tam(0, 0, 0, "fill ~-17 ~ ~17 ~17 ~ ~17 oak_fence")
         tam(0, 0, 0, "fill ~-17 ~ ~-17 ~-17 ~ ~17 oak_fence")
         tam(0, 0, 0, "fill ~17 ~ ~-17 ~17 ~ ~17 oak_fence")
-        blocks.fill(AIR, p(0, -3, 0), p(0, -3, 0), FillOperation.Replace)
-        // farbiarnia: 5 białych owiec na postumentach z wełny w kolorze, na jaki trzeba je pomalować
+        blocks.place(AIR, p(0, -3, 0))
+        // farbiarnia: 5 owiec na postumentach z wełny w kolorze, na jaki trzeba je pomalować
         for (let k = 0; k < 5; k++) {
             tam(WZOR_X[k], -1, -20, "setblock ~ ~ ~ " + WELNA[k])
             tam(WZOR_X[k], 2, -20, "setblock ~ ~ ~ " + WELNA[k])
-            tam(WZOR_X[k], 0, -20, "execute unless entity @e[type=sheep,r=1.5] run summon sheep ~ ~ ~ spawn_adult") // pomalowany wzór zostaje
+            // pomalowany wzór zostaje przy ponownym "zagroda"
+            tam(WZOR_X[k], 0, -20, "execute unless entity @e[type=sheep,r=1.5] run summon sheep ~ ~ ~ spawn_adult")
             tam(WZOR_X[k], 0, -20, "effect @e[type=sheep,r=2] slowness 99999 255 true")
             player.execute("give @s " + FARBA[k] + " 1")
         }
@@ -129,7 +139,7 @@ namespace owce {
         player.execute("time set day")
         tam(0, 0, 0, "kill @e[type=item,r=30]")
         tam(0, 0, -23, "tp @s ~ ~ ~ facing ~ ~ ~5")
-        player.say("Pomaluj każdą owcę farbą w kolorze jej postumentu!")
+        gameplay.title(ja(), "Farbiarnia", "Pomaluj owce, potem wpisz: graj")
     }
 
     /**
@@ -207,7 +217,7 @@ namespace owce {
         for (let i = od; i > 0; i--) {
             gameplay.title(ja(), "" + i, "Przygotuj nożyce!")
             player.execute("playsound note.pling @s")
-            loops.pause(1000)
+            czekaj(1)
         }
         gameplay.title(ja(), "START!", "Strzyż kolorowe owce!")
     }
@@ -236,13 +246,16 @@ namespace owce {
         for (let k = 0; k < 5; k++) player.execute("clear @s " + WELNA[k])
         wyzeruj()
         liczy = true
-        for (let s = sekundy; s > 0; s--) {
-            player.execute("title @s actionbar Strzyż owce! Zostało: " + s + " s")
-            loops.pause(1000)
+        const startT = gameplay.timeQuery(TimeQuery.GameTime)
+        let zostalo = sekundy
+        while (zostalo > 0) {
+            player.execute("title @s actionbar Strzyż owce! Zostało: " + zostalo + " s")
+            loops.pause(250)
+            zostalo = sekundy - Math.floor((gameplay.timeQuery(TimeQuery.GameTime) - startT) / 20)
         }
         biegaja = false
         gameplay.title(ja(), "KONIEC!", "Liczę punkty...")
-        loops.pause(2000) // dolicz wełnę podniesioną w ostatniej chwili
+        czekaj(2) // dolicz wełnę podniesioną w ostatniej chwili
         liczy = false
     }
 
@@ -282,7 +295,7 @@ namespace owce {
         liczy = false
         if (srodek) {
             tam(0, 0, 0, "kill @e[type=sheep,tag=owca]")
-            loops.pause(1500) // owce zostawiają łupy chwilę po zniknięciu
+            czekaj(1.5) // owce zostawiają łupy chwilę po zniknięciu
             tam(0, 0, 0, "kill @e[type=item,r=20]")
         }
         player.execute("clear @s shears")

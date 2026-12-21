@@ -6,6 +6,10 @@ Rozszerzenie z różową zakładką **OWCE** do mini-gry dla dzieci.
 
 W MakeCode: **ROZSZERZENIA** → wklej `https://github.com/michalprzytula17022003-jpg/owce` → importuj.
 
+## Szybki test bez rozszerzenia
+
+Plik `wszystko-w-jednym.ts` = silnik + gotowa gra. Nowy projekt (BEZ rozszerzenia owce) → JavaScript → wklej całość → ▶.
+
 ## Gra
 
 Polecenia czatu: `zagroda` (buduje zagrodę i farbiarnię), `graj` (runda gry).
