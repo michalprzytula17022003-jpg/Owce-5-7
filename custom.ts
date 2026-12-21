@@ -43,6 +43,11 @@ namespace owce {
         mobs.execute(ja(), p(x, y, z), komenda)
     }
 
+    // MakeCode podmienia @a/@p na nazwę gracza, więc "@a[...]" psuje składnię; @e[...] nie jest podmieniane
+    function gracz(filtr: string): string {
+        return "@e[type=player,name=\"" + player.name() + "\"," + filtr + "]"
+    }
+
     function brakZagrody(): boolean {
         if (srodek) return false
         player.say("Najpierw zbuduj zagrodę: wpisz w czacie  zagroda")
@@ -64,7 +69,7 @@ namespace owce {
     function sprawdz(k: number) {
         if (k == KolorOwcy.Czarna) {
             const flaga = p(0, -3, 0)
-            mobs.execute(ja(), flaga, "execute if entity @a[hasitem={item=black_wool}] run setblock ~ ~ ~ gold_block")
+            mobs.execute(ja(), flaga, "execute if entity " + gracz("hasitem={item=black_wool}") + " run setblock ~ ~ ~ gold_block")
             if (blocks.testForBlock(GOLD_BLOCK, flaga)) {
                 blocks.place(AIR, flaga)
                 player.execute("particle minecraft:huge_explosion_emitter ~ ~1 ~")
@@ -73,9 +78,9 @@ namespace owce {
                 if (gdyBum) gdyBum()
             }
         } else if (punkty[k] > 0) {
-            // komendy z MakeCode nie mają wykonawcy w execute, więc gracza wskazuje "as @a[...]", nie samo @s
-            player.execute("execute as @a[hasitem={item=" + WELNA[k] + "}] run scoreboard players add @s punkty " + punkty[k])
-            player.execute("clear @a " + WELNA[k] + " -1 1")
+            const kto = gracz("hasitem={item=" + WELNA[k] + "}")
+            player.execute("execute as " + kto + " run scoreboard players add @s punkty " + punkty[k])
+            player.execute("execute as " + kto + " run clear @s " + WELNA[k] + " -1 1")
         }
     }
 
@@ -97,7 +102,7 @@ namespace owce {
         srodek = player.position()
         biegaja = false
         liczy = false
-        tam(0, 0, 0, "kill @e[type=sheep,r=30]")
+        tam(0, 0, 0, "kill @e[type=sheep,tag=owca]")
         blocks.fill(AIR, p(-23, 0, -23), p(23, 10, 23), FillOperation.Replace)
         blocks.fill(GRASS, p(-23, -1, -23), p(23, -1, 23), FillOperation.Replace)
         // pas kamienia: trawa nie przejdzie na ziemię, więc ostrzyżone owce nie odrosną
@@ -112,7 +117,7 @@ namespace owce {
         for (let k = 0; k < 5; k++) {
             tam(WZOR_X[k], -1, -20, "setblock ~ ~ ~ " + WELNA[k])
             tam(WZOR_X[k], 2, -20, "setblock ~ ~ ~ " + WELNA[k])
-            tam(WZOR_X[k], 0, -20, "summon sheep ~ ~ ~ spawn_adult")
+            tam(WZOR_X[k], 0, -20, "execute unless entity @e[type=sheep,r=1.5] run summon sheep ~ ~ ~ spawn_adult") // pomalowany wzór zostaje
             tam(WZOR_X[k], 0, -20, "effect @e[type=sheep,r=2] slowness 99999 255 true")
             player.execute("give @s " + FARBA[k] + " 1")
         }
@@ -251,7 +256,7 @@ namespace owce {
         if (brakZagrody()) return false
         const flaga = p(0, -3, 0)
         blocks.place(AIR, flaga)
-        mobs.execute(ja(), flaga, "execute if entity @p[scores={punkty=" + ile + "..}] run setblock ~ ~ ~ gold_block")
+        mobs.execute(ja(), flaga, "execute if entity " + gracz("scores={punkty=" + ile + "..}") + " run setblock ~ ~ ~ gold_block")
         const jest = blocks.testForBlock(GOLD_BLOCK, flaga)
         blocks.place(AIR, flaga)
         return jest
