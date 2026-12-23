@@ -1,6 +1,6 @@
 # Strzyżenie Owiec | 5–7 lat
 
-Minecraft Education • MakeCode • wersja 1.0.0 • zajęcia 45 min
+Minecraft Education • MakeCode • wersja 1.1.0 • zajęcia 45 min
 
 Wersja dla dzieci, które jeszcze nie czytają: bloczki z obrazkami w zakładce **OWCE**. Kilof buduje zagrodę z farbiarnią, miecz wypuszcza owce i zaczyna strzyżenie (prawy przycisk, w powietrze). Wersja dla 8–10 lat: [Owce-8-10](https://github.com/michalprzytula17022003-jpg/Owce-8-10).
 
@@ -16,6 +16,8 @@ W MakeCode: **Nowy projekt → Rozszerzenia** i wklej `https://github.com/michal
 | ⛏️ kilof, prawy przycisk | Zagroda z farbiarnią i 5 farb. Dziecko maluje 5 owiec-wzorów, po pomalowaniu: „BRAWO! Teraz miecz!”. |
 | 🗡️ miecz, prawy przycisk | 80 owiec chodzi po zagrodzie, odliczanie 3‑2‑1, minuta strzyżenia z samymi nożycami. Co 20 s owce przyspieszają 1,5 raza, co 8 s wełna odrasta. Potem wynik, fajerwerki i znów kilof z mieczem. |
 | `zagroda` / `graj` na czacie | To samo co kilof / miecz, zapas dla prowadzącego. |
+
+Gdy dziecku nie wychodzi kilof i miecz: zamień kapelusz ⛏️ kilof na **przy poleceniu czatu** `zagroda`, a 🗡️ miecz na **przy poleceniu czatu** `graj`, bloczki ze środka przenieś bez zmian. Dziecko wpisuje wtedy na czacie (T) `zagroda`, a potem `graj`.
 
 Punkty za wełnę: 🔴 1, 🟡 2, 🟢 5, 🔵 10. ⚫ czarna owca wybucha i zeruje punkty. Na liście bloczka 🐑 liczba przy kolorze to właśnie punkty.
 

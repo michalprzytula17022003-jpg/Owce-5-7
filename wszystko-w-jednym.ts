@@ -1,4 +1,4 @@
-// Strzyżenie Owiec 5–7 | 1.0.0 | Minecraft Education
+// Strzyżenie Owiec 5–7 | 1.1.0 | Minecraft Education
 /**
  * Owce – bloczki z obrazkami dla dzieci 5–7 lat (Strzyżenie Owiec)
  */
@@ -32,9 +32,10 @@ namespace owieczki {
     let pakiet = false // pakiet Owce-Pakiet liczy wełnę (MakeCode nie umie hasitem)
     let czekaNaFarby = false // po zagrodzie: czy pilnować, aż dziecko zużyje farby
     let miejsce = 0 // ile owiec już wypuszczono
-    let stado = false // owce z tego kliknięcia miecza już są w zagrodzie
-    let zagrano = false // strzyżenie w tym kliknięciu się odbyło
-    let wGrze = false // od kliknięcia miecza do końca
+    let stado = false // owce są w zagrodzie
+    let ostatnieOwce = 0 // kiedy skończył się ostatni bloczek 🐑 (bloczki jednego kliknięcia idą tuż po sobie)
+    let zagrano = false // strzyżenie się odbyło, koniec może pokazać wynik
+    let wGrze = false // trwa strzyżenie
     let przerwij = false // runda ma się szybko skończyć: nowa zagroda
     let buduje = false
 
@@ -213,18 +214,11 @@ namespace owieczki {
     }
 
     // ===== runda =====
-    function rundaStart(): boolean {
-        if (!srodek && !znajdzSrodek()) {
-            napisz("Najpierw kilof!", "Kilof buduje zagrodę")
-            dzwiek("note.bass")
-            return false
-        }
-        while (buduje) loops.pause(100)
-        przerwij = false
-        stado = false
-        zagrano = false
-        czekaNaFarby = false
-        wGrze = true
+    // Bloczki działają pod kapeluszem 🗡️ albo pod "przy poleceniu czatu", więc każdy sam sprawdza, co trzeba.
+    function brakZagrody(): boolean {
+        if (srodek || znajdzSrodek()) return false
+        napisz("Najpierw kilof!", "albo czat: zagroda")
+        dzwiek("note.bass")
         return true
     }
 
@@ -393,9 +387,7 @@ namespace owieczki {
     //% weight=85
     export function gdyMiecz(handler: () => void) {
         gdyKlik(DIAMOND_SWORD, "graj", function () {
-            if (!rundaStart()) return
-            handler()
-            wGrze = false
+            if (!brakZagrody()) handler()
         })
     }
 
@@ -415,11 +407,15 @@ namespace owieczki {
     //% kolor.defl=OwcaKolor.Czerwona
     //% weight=75
     export function owce(kolor: OwcaKolor) {
-        if (przerwij || !wGrze) return
-        if (!stado) {
+        if (przerwij || wGrze || brakZagrody()) return
+        while (buduje) loops.pause(100)
+        // pierwszy 🐑 z kliknięcia: nowe stado zamiast starego
+        if (!stado || zegar() - ostatnieOwce > 60) {
             player.execute("kill @e[type=sheep,tag=owca]")
             miejsce = 0
             stado = true
+            zagrano = false
+            czekaNaFarby = false
         }
         const nazwa = "owca_" + NAZWA[kolor]
         player.execute("structure save " + nazwa + " " + xyz(WZOR_X[kolor] - 1, 0, -21) + " " + xyz(WZOR_X[kolor] + 1, 1, -19) + " true disk false")
@@ -436,6 +432,7 @@ namespace owieczki {
         player.execute("tag @e[type=sheep,tag=" + NAZWA[kolor] + "] add owca")
         // kopie przejmują spowolnienie wzorca z farbiarni, więc je zdejmujemy
         player.execute("effect @e[type=sheep,tag=" + NAZWA[kolor] + "] clear")
+        ostatnieOwce = zegar()
     }
 
     /**
@@ -444,14 +441,16 @@ namespace owieczki {
     //% block="✂️ strzyżenie"
     //% weight=70
     export function strzyzenie() {
-        if (przerwij || !wGrze) return
+        if (przerwij || wGrze || brakZagrody()) return
         if (!stado) {
             napisz("Najpierw owce!", "")
             dzwiek("note.bass")
             return
         }
+        wGrze = true
         strzyz(60)
         sprzataj()
+        wGrze = false
     }
 
     /**
@@ -460,7 +459,8 @@ namespace owieczki {
     //% block="🎆 koniec"
     //% weight=65
     export function koniec() {
-        if (przerwij || !wGrze || !zagrano) return
+        if (przerwij || !zagrano) return
+        zagrano = false
         player.execute("title @s times 5 80 10")
         player.execute('titleraw @s subtitle {"rawtext":[{"text":"Punkty: "},{"score":{"name":"*","objective":"punkty"}}]}')
         player.execute("title @s title §6BRAWO!")
