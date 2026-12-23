@@ -1,4 +1,4 @@
-// Strzyżenie Owiec | 1.0.0 | Minecraft Education
+// Strzyżenie Owiec | 1.0.1 | Minecraft Education
 /**
  * Owce – bloczki do mini-gry Strzyżenie Owiec
  */
@@ -122,41 +122,41 @@ namespace owce {
         startRundy = zegar()
     }
     // Pod ziemią jest skrytka na złoty blok: tak kod sprawdza warunki w grze.
-    function warunek(komenda: string): boolean {
+    // MakeCode wysyła komendy w starej składni: execute <kto> <x y z> <komenda>. "execute as/if/run" tu nie działa.
+    function warunek(kto: string): boolean {
         klocek(2, -3, 2, "air")
-        player.execute(komenda + " run setblock " + xyz(2, -3, 2) + " gold_block")
+        player.execute("execute " + kto + " ~ ~ ~ setblock " + xyz(2, -3, 2) + " gold_block")
         const jest = blocks.testForBlock(GOLD_BLOCK, p(2, -3, 2))
         klocek(2, -3, 2, "air")
         return jest
     }
 
-    // Dwa tory: każda owca robi krok w bok, patrząc na środek, więc biegnie po okręgu.
-    // Wewnętrzny tor biegnie w lewo, zewnętrzny w prawo. Mały krok do środka trzyma owce na ich torze.
+    // Dwa tory: każda owca patrzy na środek i robi krok w bok, a potem znów obraca się do środka,
+    // więc biegnie po okręgu. Wewnętrzny tor biegnie w lewo, zewnętrzny w prawo.
+    // Mały krok do środka trzyma owce na ich torze.
     function ruch() {
         const s = predkosc / 10
         const c = (srodek.getValue(Axis.X) + 0.5) + " " + srodek.getValue(Axis.Y) + " " + (srodek.getValue(Axis.Z) + 0.5)
         const dW = Math.round((TOR_WEWN - Math.sqrt(TOR_WEWN * TOR_WEWN - s * s)) * 10000) / 10000
         const dZ = Math.round((TOR_ZEWN - Math.sqrt(TOR_ZEWN * TOR_ZEWN - s * s)) * 10000) / 10000
-        player.execute("execute as " + owceNaTorze(true) + " at @s facing " + c +
-            " run tp @s ^" + s + " ^ ^" + dW + " facing ^" + (s + 4) + " ^ ^0.5")
-        player.execute("execute as " + owceNaTorze(false) + " at @s facing " + c +
-            " run tp @s ^-" + s + " ^ ^" + dZ + " facing ^-" + (s + 4) + " ^ ^0.5")
+        player.execute("execute " + owceNaTorze(true) + " ~ ~ ~ tp @s ^" + s + " ^ ^" + dW + " facing " + c)
+        player.execute("execute " + owceNaTorze(false) + " ~ ~ ~ tp @s ^-" + s + " ^ ^" + dZ + " facing " + c)
     }
 
     // Za każdy kłębek wełny w ekwipunku: punkty, a kłębek znika.
     // Czarna wełna: wybuch i zdarzenie "gdy czarna owca wybuchnie".
     function sprawdz(k: number) {
         if (k == KolorOwcy.Czarna) {
-            if (warunek("execute if entity " + gracze("hasitem={item=black_wool}"))) {
-                player.execute("execute at " + gracze("hasitem={item=black_wool}") + " run particle minecraft:huge_explosion_emitter ~ ~1 ~")
+            if (warunek(gracze("hasitem={item=black_wool}"))) {
+                player.execute("execute " + gracze("") + " ~ ~ ~ particle minecraft:huge_explosion_emitter ~ ~1 ~")
                 dzwiek("random.explode")
                 player.execute("clear @s black_wool")
                 if (gdyBum) gdyBum()
             }
         } else if (punkty[k] > 0) {
             const kto = gracze("hasitem={item=" + WELNA[k] + "}")
-            player.execute("execute as " + kto + " run scoreboard players add @s punkty " + punkty[k])
-            player.execute("execute as " + kto + " run clear @s " + WELNA[k] + " -1 1")
+            player.execute("scoreboard players add " + kto + " punkty " + punkty[k])
+            player.execute("clear " + kto + " " + WELNA[k] + " -1 1")
         }
     }
 
@@ -236,14 +236,16 @@ namespace owce {
             klocek(WZOR_X[k], -1, -20, WELNA[k])
             klocek(WZOR_X[k], 2, -20, WELNA[k])
             // pomalowany wzór zostaje przy ponownym "zagroda"
-            const owca = xyz(WZOR_X[k] + 0.5, 0, -19.5)
-            player.execute("execute positioned " + owca + " unless entity @e[type=sheep,r=1.5] run summon sheep " + owca + " spawn_adult")
+            const jestWzor = warunek("@e[type=sheep,x=" + (srodek.getValue(Axis.X) + WZOR_X[k] + 0.5) + ",y=" + srodek.getValue(Axis.Y) +
+                ",z=" + (srodek.getValue(Axis.Z) - 19.5) + ",r=1.5]")
+            if (!jestWzor) player.execute("summon sheep " + xyz(WZOR_X[k] + 0.5, 0, -19.5) + " spawn_adult")
             player.execute("effect @e[type=sheep,x=" + (srodek.getValue(Axis.X) + WZOR_X[k] + 0.5) + ",y=" + srodek.getValue(Axis.Y) +
                 ",z=" + (srodek.getValue(Axis.Z) - 19.5) + ",r=2] slowness 99999 255 true")
             player.execute("give @s " + FARBA[k] + " 1")
         }
         player.execute("scoreboard objectives add punkty dummy Punkty")
         player.execute("scoreboard objectives add rekord dummy Rekord")
+        player.execute("scoreboard objectives add roznica dummy Roznica")
         player.execute("scoreboard objectives setdisplay sidebar punkty")
         player.execute("scoreboard objectives setdisplay list rekord")
         player.execute("scoreboard players set @s punkty 0")
@@ -285,6 +287,8 @@ namespace owce {
             ",z=" + (srodek.getValue(Axis.Z) + 0.5) + ",r=16,tag=!owca] add " + NAZWA[kolor])
         player.execute("tag @e[type=sheep,tag=" + NAZWA[kolor] + "] add owca")
         player.execute("effect @e[type=sheep,tag=owca] slowness 99999 255 true")
+        player.execute("execute @e[type=sheep,tag=owca] ~ ~ ~ tp @s ~ ~ ~ facing " + (srodek.getValue(Axis.X) + 0.5) + " " +
+            srodek.getValue(Axis.Y) + " " + (srodek.getValue(Axis.Z) + 0.5))
     }
 
     /**
@@ -407,8 +411,10 @@ namespace owce {
         liczy = false
         if (przerwij) return
         // Rekord: zapisuje się najlepszy wynik
-        const nowy = warunek("execute as " + gracze("") + " if score @s punkty > @s rekord")
-        player.execute("execute as " + gracze("") + " run scoreboard players operation @s rekord > @s punkty")
+        player.execute("scoreboard players operation @s roznica = @s punkty")
+        player.execute("scoreboard players operation @s roznica -= @s rekord")
+        const nowy = warunek(gracze("scores={roznica=1..}"))
+        player.execute("scoreboard players operation @s rekord > @s punkty")
         player.execute("title @s times 5 50 10")
         player.execute('titleraw @s subtitle {"rawtext":[{"text":"Twój rekord: "},{"score":{"name":"*","objective":"rekord"}}]}')
         player.execute("title @s title " + (nowy ? "§6NOWY REKORD!" : "KONIEC!"))
@@ -424,7 +430,7 @@ namespace owce {
     //% weight=30
     export function mamPunktow(ile: number): boolean {
         if (przerwij || brakZagrody()) return false
-        return warunek("execute as " + gracze("") + " if score @s punkty matches " + Math.floor(ile) + "..")
+        return warunek(gracze("scores={punkty=" + Math.floor(ile) + "..}"))
     }
 
     /**

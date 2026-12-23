@@ -1,6 +1,6 @@
 # Owce – Strzyżenie Owiec (Minecraft Education, MakeCode)
 
-Wersja 1.0.0. Rozszerzenie z różową zakładką **OWCE** do mini-gry dla dzieci.
+Wersja 1.0.1. Rozszerzenie z różową zakładką **OWCE** do mini-gry dla dzieci.
 
 ## Użyj jako rozszerzenia
 
