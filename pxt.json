@@ -1,6 +1,7 @@
 {
-    "name": "owce",
-    "description": "Bloczki do mini-gry Strzyżenie Owiec",
+    "name": "owce-5-7",
+    "version": "1.0.0",
+    "description": "Strzyżenie Owiec – bloczki z obrazkami dla dzieci 5–7 lat",
     "dependencies": {
         "core": "*",
         "builder": "*"
@@ -9,10 +10,7 @@
         "main.blocks",
         "main.ts",
         "README.md",
-        "custom.ts"
-    ],
-    "testFiles": [
-        "test.ts"
+        "obrazki.ts"
     ],
     "targetVersions": {
         "target": "2.2.14",
@@ -20,6 +18,5 @@
     },
     "supportedTargets": [
         "minecraft"
-    ],
-    "version": "2.0.0"
+    ]
 }

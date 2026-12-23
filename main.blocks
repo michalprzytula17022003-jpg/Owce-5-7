@@ -1,1 +1,1 @@
-<xml xmlns="https://developers.google.com/blockly/xml"><variables></variables><block type="pxt-on-start" id="`ou#B_@F#O910.pk^~5O" x="0" y="0"></block><block type="minecraftOnChat" id="QNxw=r5@k4`?p(IoKD)%" x="237" y="0"><mutation xmlns="http://www.w3.org/1999/xhtml" numargs="0"></mutation><value name="command"><shadow type="text" id="jnO63c0]:{:B^.6[M#BK"><field name="TEXT">run</field></shadow></value></block></xml>
+<xml xmlns="https://developers.google.com/blockly/xml"></xml>

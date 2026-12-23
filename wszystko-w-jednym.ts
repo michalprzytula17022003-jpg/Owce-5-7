@@ -1,48 +1,45 @@
-// Strzyżenie Owiec | 2.0.0 | Minecraft Education
+// Strzyżenie Owiec 5–7 | 1.0.0 | Minecraft Education
 /**
- * Owce – bloczki do mini-gry Strzyżenie Owiec
+ * Owce – bloczki z obrazkami dla dzieci 5–7 lat (Strzyżenie Owiec)
  */
-enum KolorOwcy {
-    //% block="czerwona"
+enum OwcaKolor {
+    //% block="🔴 1"
     Czerwona = 0,
-    //% block="żółta"
+    //% block="🟡 2"
     Zolta = 1,
-    //% block="zielona"
+    //% block="🟢 5"
     Zielona = 2,
-    //% block="niebieska"
+    //% block="🔵 10"
     Niebieska = 3,
-    //% block="czarna"
+    //% block="⚫ 💥"
     Czarna = 4
 }
 
 //% color="#C2185B" weight=99 icon="\uf1b0" block="Owce"
-namespace owce {
+namespace owieczki {
     const NAZWA = ["czerwona", "zolta", "zielona", "niebieska", "czarna"]
     const WELNA = ["red_wool", "yellow_wool", "lime_wool", "blue_wool", "black_wool"]
     const FARBA = ["red_dye", "yellow_dye", "lime_dye", "blue_dye", "black_dye"]
     const WZOR_X = [-8, -4, 0, 4, 8] // gdzie w farbiarni stoi owca-wzór danego koloru
-    const TOR = 9 // owce biegną w kółko po kwadracie 9–16 kratek od środka
+    const ILE = [24, 20, 12, 8, 16] // razem 80 owiec, najmniej tych za najwięcej punktów
+    const PKT = [1, 2, 5, 10, 0]
     const znacznik = "SrodekOwiec"
 
     let srodek: Position = null
-    let punkty = [0, 0, 0, 0, 0]
-    let predkoscStart = 3
-    let predkosc = 0
-    let biegaja = false
+    let predkosc = 1 // ile razy szybciej niż na starcie
     let liczy = false
     let krok = 0
-    let miejsce = 0 // ile owiec już stoi na torze
-    let naStado: () => void = null
-    let naRunde: () => void = null
-    let gdyBum: () => void = null
-    let wGrze = false
-    let przerwij = false // runda ma się szybko skończyć: nowa zagroda albo nowa gra
+    let pakiet = false // pakiet Owce-Pakiet liczy wełnę (MakeCode nie umie hasitem)
+    let czekaNaFarby = false // po zagrodzie: czy pilnować, aż dziecko zużyje farby
+    let miejsce = 0 // ile owiec już wypuszczono
+    let stado = false // owce z tego kliknięcia miecza już są w zagrodzie
+    let zagrano = false // strzyżenie w tym kliknięciu się odbyło
+    let wGrze = false // od kliknięcia miecza do końca
+    let przerwij = false // runda ma się szybko skończyć: nowa zagroda
     let buduje = false
-    let startRundy = 0
 
     // ===== pomocnicze =====
     // MakeCode wysyła komendy w starej składni: execute <kto> <x y z> <komenda>.
-    // Tam komenda zna tylko pozycję, nie obrót, a "execute as/if/run" nie działa.
     function xyz(x: number, y: number, z: number): string {
         return (srodek.getValue(Axis.X) + x) + " " + (srodek.getValue(Axis.Y) + y) + " " + (srodek.getValue(Axis.Z) + z)
     }
@@ -67,21 +64,19 @@ namespace owce {
     function duzyNapis(tytul: string, opis: string) {
         gameplay.title(ja(), tytul, opis)
     }
+    function napisz(tytul: string, opis: string) {
+        player.execute("title @s times 5 60 10")
+        duzyNapis(tytul, opis)
+    }
     function dzwiek(nazwa: string) {
         player.execute("playsound " + nazwa + " @s")
     }
-    // Wybór w kuli wokół punktu zagrody, np. gracze albo wzór w farbiarni
     function wokol(typ: string, dx: number, dz: number, r: number, filtr: string): string {
         return "@e[type=" + typ + ",x=" + (srodek.getValue(Axis.X) + dx) + ",y=" + srodek.getValue(Axis.Y) +
             ",z=" + (srodek.getValue(Axis.Z) + dz) + ",r=" + r + filtr + "]"
     }
     function gracze(filtr: string): string {
         return wokol("player", 0.5, 0.5, 40, filtr)
-    }
-    // Owce w prostokącie od (x1, z1) do (x2, z2) wokół środka
-    function owceW(x1: number, z1: number, x2: number, z2: number): string {
-        return "@e[type=sheep,tag=owca,x=" + (srodek.getValue(Axis.X) + x1) + ",y=" + (srodek.getValue(Axis.Y) - 1) +
-            ",z=" + (srodek.getValue(Axis.Z) + z1) + ",dx=" + (x2 - x1) + ",dy=3,dz=" + (z2 - z1) + "]"
     }
     // Pod ziemią jest skrytka na złoty blok: tak kod sprawdza warunki w grze.
     function warunek(kto: string): boolean {
@@ -109,72 +104,76 @@ namespace owce {
         player.teleport(przed)
         return true
     }
-    function brakZagrody(): boolean {
-        if (srodek || znajdzSrodek()) return false
-        player.execute("title @s times 5 60 10")
-        duzyNapis("Najpierw: zagroda", "Wpisz w czacie: zagroda")
-        return true
+    function sprawdzPakiet(): boolean {
+        player.execute("tag @s remove owcePakiet")
+        player.execute("function owce/test")
+        return warunek(gracze(",tag=owcePakiet"))
     }
 
-    // Owce biegną w kółko po kwadracie wokół środka. Każdy bok przesuwa swoje owce w swoją stronę.
-    function ruch() {
-        const s = predkosc / 10
-        const a = TOR
-        const b = 16
-        player.execute("execute " + owceW(-b, -b, a, -a) + " ~ ~ ~ tp @s ~" + s + " ~ ~ facing ~5 ~ ~")
-        player.execute("execute " + owceW(a, -b, b, a) + " ~ ~ ~ tp @s ~ ~ ~" + s + " facing ~ ~ ~5")
-        player.execute("execute " + owceW(-a, a, b, b) + " ~ ~ ~ tp @s ~-" + s + " ~ ~ facing ~-5 ~ ~")
-        player.execute("execute " + owceW(-b, -a, -a, b) + " ~ ~ ~ tp @s ~ ~ ~-" + s + " facing ~ ~ ~-5")
-    }
-
-    // Za każdy kłębek wełny: punkty, a kłębek znika. Czarna wełna: wybuch.
+    // Za każdy kłębek wełny: punkty, a kłębek znika. Czarna wełna: wybuch i punkty od zera.
     function sprawdz(k: number) {
-        if (k == KolorOwcy.Czarna) {
-            if (warunek(gracze(",hasitem={item=black_wool}"))) {
+        if (k == OwcaKolor.Czarna) {
+            if (warunek(gracze(pakiet ? ",tag=bum" : ",hasitem={item=black_wool}"))) {
                 player.execute("execute " + gracze("") + " ~ ~ ~ particle minecraft:huge_explosion_emitter ~ ~1 ~")
                 dzwiek("random.explode")
-                player.execute("clear @s black_wool")
+                player.execute(pakiet ? "tag @s remove bum" : "clear @s black_wool")
+                player.execute("scoreboard players set @s punkty 0")
                 player.execute("title @s times 0 30 10")
-                duzyNapis("§cBUM!", "Czarna owca!")
-                if (gdyBum) gdyBum()
+                duzyNapis("§cBUM!", "0")
             }
-        } else if (punkty[k] > 0) {
+        } else {
             const kto = gracze(",hasitem={item=" + WELNA[k] + "}")
-            player.execute("scoreboard players add " + kto + " punkty " + punkty[k])
+            player.execute("scoreboard players add " + kto + " punkty " + PKT[k])
             player.execute("clear " + kto + " " + WELNA[k] + " -1 1")
         }
     }
 
     loops.forever(function () {
-        if (srodek && biegaja) ruch()
         if (srodek && liczy) {
-            sprawdz(krok % 5)
+            // funkcja z pakietu: punkty za każdy kolor, czarna wełna daje znacznik "bum"
+            if (pakiet) player.execute("function owce/punkty")
+            if (!pakiet || krok % 3 == 0) sprawdz(pakiet ? OwcaKolor.Czarna : krok % 5)
             krok += 1
+        } else {
+            // funkcja z pakietu daje znacznik "pofarbowane", gdy dziecko zużyło wszystkie farby
+            if (czekaNaFarby && !wGrze) {
+                player.execute("function owce/farby")
+                if (warunek(gracze(",tag=pofarbowane"))) {
+                    czekaNaFarby = false
+                    napisz("§aBRAWO!", "Teraz miecz!")
+                    dzwiek("random.levelup")
+                }
+            }
+            loops.pause(500)
         }
-        if (!(srodek && (biegaja || liczy))) loops.pause(200)
     })
 
-    // ===== zagroda =====
-    function zagroda() {
+    // ===== zagroda z farbiarnią =====
+    function zagrodaWokol() {
+        if (wGrze) {
+            // Trwa runda: kończymy ją, żeby nowa zagroda nie mieszała się z owcami.
+            przerwij = true
+            napisz("Stop!", "")
+            const t = zegar() + 100
+            while (wGrze && zegar() < t) loops.pause(100)
+        }
         while (buduje) loops.pause(100)
         buduje = true
+        czekaNaFarby = false
         przerwij = false
-        wGrze = false
-        biegaja = false
         liczy = false
         const tu = player.position()
         if (!srodek) znajdzSrodek()
         const nowa = !obok(tu)
         if (nowa) srodek = tu
         gameplay.setGameMode(CREATIVE, ja())
-        player.execute("title @s times 5 60 10")
-        duzyNapis(nowa ? "Buduję zagrodę..." : "Odnawiam zagrodę...", "Poczekaj chwilkę")
+        napisz(nowa ? "Buduję zagrodę..." : "Odnawiam zagrodę...", "")
         player.execute("kill @e[type=sheep,tag=owca]")
         blocks.fill(AIR, p(-23, 0, -23), p(23, 10, 23), FillOperation.Replace)
         blocks.fill(GRASS, p(-23, -1, -23), p(23, -1, 23), FillOperation.Replace)
-        // pas kamienia: trawa nie przejdzie na ziemię, więc ostrzyżone owce nie odrosną
         blocks.fill(STONE_BRICKS, p(-17, -1, -17), p(17, -1, 17), FillOperation.Replace)
-        bryla(-16, -1, -16, 16, -1, 16, "dirt")
+        // w środku trawa: owce ją skubią i odrasta im wełna
+        blocks.fill(GRASS, p(-16, -1, -16), p(16, -1, 16), FillOperation.Replace)
         bryla(-17, 0, -17, 17, 0, -17, "oak_fence")
         bryla(-17, 0, 17, 17, 0, 17, "oak_fence")
         bryla(-17, 0, -17, -17, 0, 17, "oak_fence")
@@ -188,221 +187,117 @@ namespace owce {
         for (let k = 0; k < 5; k++) {
             klocek(WZOR_X[k], -1, -20, WELNA[k])
             klocek(WZOR_X[k], 2, -20, WELNA[k])
-            // pomalowany wzór zostaje przy ponownym "zagroda"
+            // pomalowany wzór zostaje przy ponownej zagrodzie
             if (!warunek(wokol("sheep", WZOR_X[k] + 0.5, -19.5, 1.5, ""))) {
                 player.execute("summon sheep " + xyz(WZOR_X[k] + 0.5, 0, -19.5) + " spawn_adult")
             }
             player.execute("effect " + wokol("sheep", WZOR_X[k] + 0.5, -19.5, 2, "") + " slowness 99999 255 true")
+            player.execute("clear @s " + FARBA[k])
             player.execute("give @s " + FARBA[k] + " 1")
         }
         player.execute("scoreboard objectives add punkty dummy Punkty")
-        player.execute("scoreboard objectives add rekord dummy Rekord")
-        player.execute("scoreboard objectives add roznica dummy Roznica")
+        player.execute("scoreboard objectives add wartosc dummy Wartosc")
+        for (let k = 0; k < 5; k++) player.execute("scoreboard players set " + NAZWA[k] + " wartosc " + PKT[k])
         player.execute("scoreboard objectives setdisplay sidebar punkty")
-        player.execute("scoreboard objectives setdisplay list rekord")
         player.execute("scoreboard players set @s punkty 0")
-        player.execute("scoreboard players add @s rekord 0")
         player.execute("difficulty peaceful")
         player.execute("gamerule dofiretick false")
         player.execute("time set day")
         player.execute("kill " + wokol("item", 0, 0, 30, ""))
         player.execute("tp @s " + xyz(0.5, 0, -22.5) + " facing " + xyz(0.5, 0, -17))
         buduje = false
-        duzyNapis("Farbiarnia", "Pomaluj owce, potem wpisz: graj")
+        player.execute("tag @s remove pofarbowane")
+        czekaNaFarby = sprawdzPakiet()
+        napisz("Pomaluj owce!", czekaNaFarby ? "" : "Potem miecz!")
         dzwiek("random.levelup")
     }
 
-    // ===== jedna gra: stado, odliczanie, runda, koniec =====
-    function gra() {
-        if (brakZagrody()) return
+    // ===== runda =====
+    function rundaStart(): boolean {
+        if (!srodek && !znajdzSrodek()) {
+            napisz("Najpierw kilof!", "Kilof buduje zagrodę")
+            dzwiek("note.bass")
+            return false
+        }
         while (buduje) loops.pause(100)
-        wGrze = true
         przerwij = false
-        startRundy = zegar()
-        miejsce = 0
-        punkty = [0, 0, 0, 0, 0]
-        predkoscStart = 3
-        player.execute("kill @e[type=sheep,tag=owca]")
-        if (naStado) naStado()
-        else duzyNapis("Brak owiec!", "Dodaj bloczki do: owce i punkty")
-        player.execute("effect @e[type=sheep,tag=owca] slowness 99999 255 true")
-        predkosc = predkoscStart
-        biegaja = predkosc > 0 && !przerwij
-        // odliczanie
+        stado = false
+        zagrano = false
+        czekaNaFarby = false
+        wGrze = true
+        return true
+    }
+
+    function strzyz(sekundy: number) {
         player.execute("title @s times 0 22 4")
         for (let i = 3; i > 0 && !przerwij; i--) {
             const t = zegar()
-            duzyNapis("" + i, "Przygotuj nożyce!")
+            duzyNapis("" + i, "")
             dzwiek("note.pling")
             doChwili(t + 20)
         }
-        if (!przerwij) {
-            player.execute("title @s times 0 30 10")
-            duzyNapis("START!", "Strzyż kolorowe owce!")
-            // wejście do zagrody z nożycami
-            player.execute("tp @s " + xyz(0.5, 0, 0.5))
-            player.execute("spawnpoint @s " + xyz(0, 0, 0))
-            player.execute("give @s shears 1")
-            gameplay.setGameMode(SURVIVAL, ja())
-            if (naRunde) naRunde()
-            else graj(60)
-        }
-        // koniec gry
-        biegaja = false
-        liczy = false
-        player.execute("kill @e[type=sheep,tag=owca]")
-        loops.pause(1500) // owce zostawiają łupy chwilę po zniknięciu
-        player.execute("kill " + wokol("item", 0, 0, 25, ""))
-        player.execute("time set day")
-        player.execute("clear @s shears")
-        gameplay.setGameMode(CREATIVE, ja())
-        wGrze = false
-    }
-
-    player.onChat("zagroda", function () {
-        zagroda()
-    })
-    player.onChat("graj", function () {
-        gra()
-    })
-    // Słowo graj albo zagroda w trakcie rundy: MakeCode trzyma je w kolejce do końca poprzedniej
-    // rundy, więc tę rundę szybko kończymy (tylko rundę, która trwa już ponad sekundę).
-    player.onChat("*", function () {
-        const slowo = player.message().toLowerCase()
-        if (!wGrze) return
-        if (slowo.indexOf("graj") < 0 && slowo.indexOf("zagroda") < 0) return
-        if (zegar() - startRundy > 20) {
-            przerwij = true
-            player.execute("title @s times 5 40 10")
-            duzyNapis("Od nowa!", "Poczekaj chwilkę")
-        }
-    })
-
-    // ===== część 1: owce i punkty =====
-    /**
-     * Część 1: tu wypuszczasz owce i ustalasz, ile punktów dają
-     */
-    //% block="owce i punkty"
-    //% weight=100
-    export function owceIPunkty(handler: () => void) {
-        naStado = handler
-    }
-
-    /**
-     * Wypuszcza owce danego koloru i ustala, ile punktów daje ich wełna. Rozstawia je równo dookoła toru.
-     */
-    //% block="wypuść $ile owiec koloru $kolor za wełnę $pkt pkt"
-    //% ile.defl=10 pkt.defl=1
-    //% weight=95
-    export function wypusc(ile: number, kolor: KolorOwcy, pkt: number) {
-        if (przerwij || !srodek) return
-        punkty[kolor] = pkt
-        const nazwa = "owca_" + NAZWA[kolor]
-        player.execute("structure save " + nazwa + " " + xyz(WZOR_X[kolor] - 1, 0, -21) + " " + xyz(WZOR_X[kolor] + 1, 1, -19) + " true disk false")
-        for (let i = 0; i < ile && !przerwij; i++) {
-            // 40 miejsc co 2 kratki na kwadracie 10 kratek od środka; skok o 7 miesza kolory
-            const t = ((miejsce * 7) % 40) * 2 + Math.floor(miejsce / 40)
-            miejsce += 1
-            const u = t % 20 - 10
-            const bok = Math.floor(t / 20) % 4
-            const x = bok == 0 ? u : bok == 1 ? 10 : bok == 2 ? -u : -10
-            const z = bok == 0 ? -10 : bok == 1 ? u : bok == 2 ? 10 : -u
-            player.execute("structure load " + nazwa + " " + xyz(x - 1, 0, z - 1) + " 0_degrees none true false")
-        }
-        player.execute("tag " + wokol("sheep", 0.5, 0.5, 16, ",tag=!owca") + " add " + NAZWA[kolor])
-        player.execute("tag @e[type=sheep,tag=" + NAZWA[kolor] + "] add owca")
-    }
-
-    /**
-     * Prędkość owiec na start (0 = stoją). W trakcie rundy co 20 sekund przyspieszają.
-     */
-    //% block="owce biegają z prędkością $v"
-    //% v.min=0 v.max=10 v.defl=3
-    //% weight=90
-    export function predkoscOwiec(v: number) {
-        predkoscStart = Math.max(0, Math.min(10, v))
-    }
-
-    // ===== część 2: runda =====
-    /**
-     * Część 2: runda – ile trwa i co się dzieje na końcu
-     */
-    //% block="runda"
-    //% weight=85
-    export function runda(handler: () => void) {
-        naRunde = handler
-    }
-
-    /**
-     * Liczy punkty za wełnę przez podany czas. Co 20 sekund owce przyspieszają. Na końcu zapisuje rekord.
-     */
-    //% block="graj przez $sekundy sekund"
-    //% sekundy.defl=60
-    //% weight=80
-    export function graj(sekundy: number) {
-        if (przerwij || !wGrze) return
+        if (przerwij) return
+        napisz("START!", "")
+        // wejście do zagrody z samymi nożycami (mieczem i kilofem dałoby się psuć owce i płot)
+        player.execute("tp @s " + xyz(0.5, 0, 0.5))
+        player.execute("spawnpoint @s " + xyz(0, 0, 0))
+        player.execute("clear @s diamond_sword")
+        player.execute("clear @s iron_pickaxe")
         for (let k = 0; k < 5; k++) player.execute("clear @s " + WELNA[k])
-        wyzeruj()
-        player.execute("scoreboard objectives setdisplay sidebar punkty")
+        player.execute("give @s shears 1")
+        player.execute("scoreboard players set @s punkty 0")
+        player.execute("tag @s remove bum")
+        gameplay.setGameMode(SURVIVAL, ja())
+        pakiet = sprawdzPakiet()
+        if (!pakiet) player.say("Punkty liczy pakiet Owce-Pakiet: włącz go w ustawieniach świata (Pakiety zachowań).")
         liczy = true
+        predkosc = 1
         const startT = zegar()
-        const koniecT = startT + Math.max(5, Math.min(300, sekundy)) * 20
+        const koniecT = startT + sekundy * 20
         let nastepne = startT + 400
+        let odrost = startT + 160
         let sek = -1
         while (!przerwij && zegar() < koniecT) {
             const zostalo = Math.max(0, Math.ceil((koniecT - zegar()) / 20))
             if (zostalo != sek) {
                 sek = zostalo
-                player.execute("title @s actionbar Strzyż owce! Zostało: " + zostalo + " s")
+                player.execute("title @s actionbar " + zostalo)
             }
+            // co 20 s owce przyspieszają 1,5 raza (speed: każdy poziom +20%)
             if (zegar() >= nastepne) {
                 nastepne += 400
-                if (biegaja && predkosc < 10) {
-                    predkosc += 1
+                if (predkosc < 4) {
+                    predkosc *= 1.5
+                    player.execute("effect @e[type=sheep,tag=owca] speed 99999 " + (Math.round((predkosc - 1) / 0.2) - 1) + " true")
                     player.execute("title @s times 0 25 5")
-                    duzyNapis("§eSzybciej!", "Owce przyspieszają")
+                    duzyNapis("§eSzybciej!", "")
                     dzwiek("random.orb")
                 }
             }
+            // co 8 s ostrzyżone owce odzyskują wełnę (to samo zdarzenie, co po zjedzeniu trawy)
+            if (zegar() >= odrost) {
+                odrost += 160
+                player.execute("event entity @e[type=sheep,tag=owca] minecraft:on_eat_block")
+            }
             loops.pause(100)
         }
-        biegaja = false
         doChwili(zegar() + 40) // dolicz wełnę podniesioną w ostatniej chwili
         liczy = false
-        if (przerwij) return
-        // rekord: najlepszy wynik zostaje w świecie
-        player.execute("scoreboard players operation @s roznica = @s punkty")
-        player.execute("scoreboard players operation @s roznica -= @s rekord")
-        const nowy = warunek(gracze(",scores={roznica=1..}"))
-        player.execute("scoreboard players operation @s rekord > @s punkty")
-        player.execute("title @s times 5 50 10")
-        player.execute('titleraw @s subtitle {"rawtext":[{"text":"Twój rekord: "},{"score":{"name":"*","objective":"rekord"}}]}')
-        player.execute("title @s title " + (nowy ? "§6NOWY REKORD!" : "KONIEC!"))
-        dzwiek(nowy ? "random.levelup" : "random.orb")
-        doChwili(zegar() + 50)
+        zagrano = !przerwij
     }
 
-    /**
-     * Prawda, jeśli mam tyle punktów albo więcej
-     */
-    //% block="mam co najmniej $ile punktów"
-    //% ile.defl=50
-    //% weight=75
-    export function mamPunktow(ile: number): boolean {
-        if (przerwij || !srodek) return false
-        return warunek(gracze(",scores={punkty=" + Math.floor(ile) + "..}"))
-    }
-
-    /**
-     * Duży napis na środku ekranu
-     */
-    //% block="pokaż napis $tytul|mały napis $podpis"
-    //% tytul.defl="MISTRZ STRZYŻENIA!" podpis.defl="Brawo!"
-    //% weight=70
-    export function napis(tytul: string, podpis: string) {
-        if (przerwij) return
-        player.execute("title @s times 5 60 10")
-        duzyNapis(tytul, podpis)
+    function sprzataj() {
+        liczy = false
+        if (stado) {
+            player.execute("kill @e[type=sheep,tag=owca]")
+            loops.pause(1500) // owce zostawiają łupy chwilę po zniknięciu
+            player.execute("kill " + wokol("item", 0, 0, 25, ""))
+            stado = false
+        }
+        player.execute("clear @s shears")
+        player.execute("time set day")
+        gameplay.setGameMode(CREATIVE, ja())
+        narzedzia()
     }
 
     function linie(para: number, co: string) {
@@ -414,24 +309,18 @@ namespace owce {
             bryla(22, 0, -21, 22, 0, 21, co)
         }
     }
-
-    /**
-     * Dużo kolorowych fajerwerków dookoła zagrody (kolorowe z pakietu Owce-Fajerwerki, bez niego białe)
-     */
-    //% block="fajerwerki"
-    //% weight=65
-    export function fajerwerki() {
-        if (przerwij || !srodek) return
+    // Kolorowe rakiety z pakietu Owce-Pakiet, bez niego białe.
+    function fajerwerki() {
         player.execute("time set midnight")
         player.execute("structure load owce:pokaz " + xyz(-22, 0, -22))
         loops.pause(150)
         const jest = !blocks.testForBlock(AIR, p(-22, 0, -20))
-        for (let i = 0; i < 16 && !przerwij; i++) {
+        for (let i = 0; i < 10 && !przerwij; i++) {
             const t = zegar()
             if (jest) {
                 linie(i % 2, "redstone_block 0 replace air -1")
             } else {
-                for (let k = 0; k < 10; k++) {
+                for (let k = 0; k < 8; k++) {
                     const a = randint(-21, 21)
                     if (k % 2 == 0) player.execute("summon fireworks_rocket " + xyz(a, 1, k % 4 == 0 ? -22 : 22))
                     else player.execute("summon fireworks_rocket " + xyz(k % 4 == 1 ? -22 : 22, 1, a))
@@ -449,38 +338,148 @@ namespace owce {
         player.execute("time set day")
     }
 
-    // ===== część 3: czarna owca =====
-    /**
-     * Część 3: co się dzieje, gdy podniesiesz czarną wełnę
-     */
-    //% block="gdy czarna owca wybuchnie"
-    //% weight=60
-    export function gdyCzarnaWybuchnie(handler: () => void) {
-        gdyBum = handler
+    // ===== przedmioty =====
+    // Dziecko klika wiele razy, a MakeCode ustawia te kliki w kolejce. Te sprzed końca pracy pomijamy.
+    // Słowo na czacie robi to samo co klik. To zapas dla prowadzącego.
+    function gdyKlik(przedmiot: number, slowo: string, handler: () => void) {
+        let wolneOd = 0
+        let pracuje = false
+        const zrob = function () {
+            if (pracuje || zegar() < wolneOd) return
+            pracuje = true
+            handler()
+            wolneOd = zegar() + 40
+            pracuje = false
+        }
+        player.onItemInteracted(przedmiot, zrob)
+        player.onChat(slowo, function () {
+            // W tle, bo inaczej MakeCode trzyma następne słowo w kolejce do końca rundy.
+            loops.runInBackground(zrob)
+        })
     }
 
     /**
-     * Ustawia moje punkty na 0
+     * Start: to, co tu włożysz, dzieje się od razu po zielonym przycisku
      */
-    //% block="wyzeruj moje punkty"
-    //% weight=55
-    export function wyzeruj() {
-        player.execute("scoreboard players set @s punkty 0")
+    //% block="▶️ start"
+    //% weight=100
+    export function start(handler: () => void) {
+        loops.runInBackground(handler)
+    }
+
+    /**
+     * Daje kilof (zagroda) i miecz (gra)
+     */
+    //% block="🎒 narzędzia"
+    //% weight=95
+    export function narzedzia() {
+        player.execute("replaceitem entity @s slot.hotbar 0 iron_pickaxe")
+        player.execute("replaceitem entity @s slot.hotbar 1 diamond_sword")
+    }
+
+    /**
+     * Gdy użyjesz żelaznego kilofa (prawy przycisk, w powietrze)
+     */
+    //% block="⛏️ kilof"
+    //% weight=90
+    export function gdyKilof(handler: () => void) {
+        gdyKlik(IRON_PICKAXE, "zagroda", handler)
+    }
+
+    /**
+     * Gdy użyjesz diamentowego miecza (prawy przycisk, w powietrze)
+     */
+    //% block="🗡️ miecz"
+    //% weight=85
+    export function gdyMiecz(handler: () => void) {
+        gdyKlik(DIAMOND_SWORD, "graj", function () {
+            if (!rundaStart()) return
+            handler()
+            wGrze = false
+        })
+    }
+
+    /**
+     * Buduje zagrodę z farbiarnią i daje 5 farb
+     */
+    //% block="🏡 zagroda"
+    //% weight=80
+    export function zagroda() {
+        zagrodaWokol()
+    }
+
+    /**
+     * Wypuszcza owce w tym kolorze. Liczba to punkty za wełnę, ⚫ wybucha i zeruje punkty.
+     */
+    //% block="🐑 $kolor"
+    //% kolor.defl=OwcaKolor.Czerwona
+    //% weight=75
+    export function owce(kolor: OwcaKolor) {
+        if (przerwij || !wGrze) return
+        if (!stado) {
+            player.execute("kill @e[type=sheep,tag=owca]")
+            miejsce = 0
+            stado = true
+        }
+        const nazwa = "owca_" + NAZWA[kolor]
+        player.execute("structure save " + nazwa + " " + xyz(WZOR_X[kolor] - 1, 0, -21) + " " + xyz(WZOR_X[kolor] + 1, 1, -19) + " true disk false")
+        for (let i = 0; i < ILE[kolor] && !przerwij; i++) {
+            // 80 miejsc w siatce 9 x 9 co 3 kratki (bez środka, tam staje dziecko); skok o 37 miesza kolory
+            const t = (miejsce * 37) % 80
+            const g = t < 40 ? t : t + 1
+            const x = (g % 9) * 3 - 12 + Math.floor(miejsce / 80)
+            const z = Math.floor(g / 9) * 3 - 12
+            miejsce += 1
+            player.execute("structure load " + nazwa + " " + xyz(x - 1, 0, z - 1) + " 0_degrees none true false")
+        }
+        player.execute("tag " + wokol("sheep", 0.5, 0.5, 18, ",tag=!owca") + " add " + NAZWA[kolor])
+        player.execute("tag @e[type=sheep,tag=" + NAZWA[kolor] + "] add owca")
+        // kopie przejmują spowolnienie wzorca z farbiarni, więc je zdejmujemy
+        player.execute("effect @e[type=sheep,tag=" + NAZWA[kolor] + "] clear")
+    }
+
+    /**
+     * Odliczanie i minuta strzyżenia. Co 20 sekund owce przyspieszają, wełna odrasta. Potem znów kilof i miecz.
+     */
+    //% block="✂️ strzyżenie"
+    //% weight=70
+    export function strzyzenie() {
+        if (przerwij || !wGrze) return
+        if (!stado) {
+            napisz("Najpierw owce!", "")
+            dzwiek("note.bass")
+            return
+        }
+        strzyz(60)
+        sprzataj()
+    }
+
+    /**
+     * Wynik i fajerwerki
+     */
+    //% block="🎆 koniec"
+    //% weight=65
+    export function koniec() {
+        if (przerwij || !wGrze || !zagrano) return
+        player.execute("title @s times 5 80 10")
+        player.execute('titleraw @s subtitle {"rawtext":[{"text":"Punkty: "},{"score":{"name":"*","objective":"punkty"}}]}')
+        player.execute("title @s title §6BRAWO!")
+        dzwiek("random.levelup")
+        fajerwerki()
     }
 }
-owce.owceIPunkty(function () {
-    owce.wypusc(12, KolorOwcy.Czerwona, 1)
-    owce.wypusc(10, KolorOwcy.Zolta, 2)
-    owce.wypusc(6, KolorOwcy.Zielona, 5)
-    owce.wypusc(4, KolorOwcy.Niebieska, 10)
-    owce.wypusc(8, KolorOwcy.Czarna, 0)
+owieczki.start(function () {
+    owieczki.narzedzia()
 })
-owce.runda(function () {
-    owce.graj(60)
-    if (owce.mamPunktow(50)) {
-        owce.fajerwerki()
-    }
+owieczki.gdyKilof(function () {
+    owieczki.zagroda()
 })
-owce.gdyCzarnaWybuchnie(function () {
-    owce.wyzeruj()
+owieczki.gdyMiecz(function () {
+    owieczki.owce(OwcaKolor.Czerwona)
+    owieczki.owce(OwcaKolor.Zolta)
+    owieczki.owce(OwcaKolor.Zielona)
+    owieczki.owce(OwcaKolor.Niebieska)
+    owieczki.owce(OwcaKolor.Czarna)
+    owieczki.strzyzenie()
+    owieczki.koniec()
 })
