@@ -1,10 +1,11 @@
 # Owce – Strzyżenie Owiec (Minecraft Education, MakeCode)
 
-Rozszerzenie z różową zakładką **OWCE** do mini-gry dla dzieci.
+Wersja 1.0.0. Rozszerzenie z różową zakładką **OWCE** do mini-gry dla dzieci.
 
 ## Użyj jako rozszerzenia
 
-W MakeCode: **ROZSZERZENIA** → wklej `https://github.com/michalprzytula17022003-jpg/owce` → importuj.
+W MakeCode: **Nowy projekt → ROZSZERZENIA** → wklej `https://github.com/michalprzytula17022003-jpg/owce` → importuj.
+Stary projekt trzyma starą wersję rozszerzenia, więc po każdej aktualizacji zakładaj nowy projekt.
 
 ## Szybki test bez rozszerzenia
 
@@ -12,10 +13,28 @@ Plik `wszystko-w-jednym.ts` = silnik + gotowa gra. Nowy projekt (BEZ rozszerzeni
 
 ## Gra
 
-Polecenia czatu: `zagroda` (buduje zagrodę i farbiarnię), `graj` (runda gry).
-Najpierw pomaluj 5 owiec w farbiarni – gra klonuje je jako kolorowe stado.
+| Wpisz na czacie (T) | Co się dzieje |
+| --- | --- |
+| `zagroda` | Buduje zagrodę i farbiarnię wokół Ciebie. Na starej zagrodzie lub obok niej odnawia ją w tym samym miejscu (także po ponownym ▶). W trakcie rundy najpierw ją kończy. |
+| `graj` | Stado, odliczanie, runda, wynik. Wpisane w trakcie rundy zaczyna od nowa. |
+
+Najpierw pomaluj 5 owiec w farbiarni – gra klonuje je jako kolorowe stado. Pomalowane owce zostają przy następnym `zagroda`.
 
 Punkty za kłębek wełny: czerwona 1, żółta 2, zielona 5, niebieska 10. Czarna wybucha i zeruje punkty.
+
+- Owce biegają po dwóch torach w przeciwne strony i co 20 sekund trochę przyspieszają.
+- Najlepszy wynik zapisuje się jako **Rekord** (widać go na końcu rundy i w liście graczy pod Tab). „NOWY REKORD!”, gdy go pobijesz.
+- Bloczek **fajerwerki**: 16 salw z 43 wyrzutni dookoła zagrody.
+
+## Pakiet z fajerwerkami (raz na komputer)
+
+`Owce-Fajerwerki.mcpack` ma gotowe wyrzutnie pełne kolorowych rakiet. Komendą nie da się zrobić kolorowej rakiety, dlatego są w pakiecie.
+
+1. Pobierz `Owce-Fajerwerki.mcpack` z tego repozytorium i kliknij go dwa razy. Minecraft Education sam go zaimportuje.
+2. W ustawieniach świata wejdź w **Pakiety zachowań** i włącz **Strzyżenie Owiec: fajerwerki**.
+3. Wyeksportowany potem świat ma pakiet w środku.
+
+Bez pakietu gra też działa, ale rakiety są białe. Na czacie pojawi się wtedy jedna podpowiedź.
 
 ### Kod startowy dla dziecka (wklej w widoku JavaScript i przełącz na Bloki)
 
@@ -55,6 +74,7 @@ player.onChat("graj", function () {
     owce.graj(60)
     if (owce.mamPunktow(50)) {
         owce.napis("MISTRZ STRZYŻENIA!", "Brawo!")
+        owce.fajerwerki()
     } else {
         owce.napis("Spróbuj jeszcze raz", "Celuj w niebieskie!")
     }
